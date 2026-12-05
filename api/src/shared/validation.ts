@@ -22,3 +22,5 @@ const OBJECT_ID = /^[a-f0-9]{24}$/i;
 export function isObjectIdString(value: unknown): value is string {
   return typeof value === 'string' && OBJECT_ID.test(value);
 }
+
+export const objectIdSchema = z.string().regex(OBJECT_ID, 'Identificador inválido.');

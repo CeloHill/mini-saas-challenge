@@ -3,38 +3,61 @@ import { loadEnv } from './config/env.js';
 import { buildContainer } from './container.js';
 import { connectDatabase, disconnectDatabase } from './db/connection.js';
 import { ensureIndexes } from './db/models.js';
+import { logger } from './shared/logger.js';
+
+const SHUTDOWN_GRACE_MS = 5_000;
+const SHUTDOWN_TIMEOUT_MS = 10_000;
 
 async function main(): Promise<void> {
   const env = loadEnv();
-  if (env.jwtSecretGenerated) {
-    console.warn('JWT_SECRET is not set: using a random secret, so sessions end whenever the API restarts.');
-  }
+  logger.level = env.LOG_LEVEL;
 
-  if (env.DEMO_MODE) console.log('Demo mode on: GET /demo/accounts lists the demo accounts and their password');
+  if (env.jwtSecretGenerated) {
+    logger.warn('JWT_SECRET is not set: using a random secret, so sessions end whenever the API restarts.');
+  }
+  if (env.DEMO_MODE) logger.info('demo mode on: GET /demo/accounts lists the demo accounts and their password');
 
   await connectDatabase(env.MONGODB_URI);
   await ensureIndexes();
-  console.log('Database connected');
+  logger.info('database connected');
 
-  const app = createApp(buildContainer(env));
+  const container = buildContainer(env);
+  if (!container.chatConfigured) {
+    logger.warn('ANTHROPIC_API_KEY is not set: the API starts normally, but POST /chat responds 503.');
+  }
+
+  const app = createApp(container);
   const server = app.listen(env.PORT, (error?: Error) => {
     if (error) {
-      console.error(`Could not open port ${env.PORT}`, error);
+      logger.fatal({ err: error, port: env.PORT }, 'could not open the port');
       process.exit(1);
     }
-    console.log(`API listening on http://localhost:${env.PORT}`);
+    logger.info({ port: env.PORT, model: env.ANTHROPIC_MODEL }, 'api listening');
   });
 
-  const shutdown = () => {
+  let shuttingDown = false;
+  const shutdown = (signal: string) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    logger.info({ signal }, 'shutting down');
+
+    setTimeout(() => {
+      logger.error('shutdown timed out; forcing exit');
+      process.exit(1);
+    }, SHUTDOWN_TIMEOUT_MS).unref();
+    // Chat streams stay open until the reply ends, so they are cut after a grace period.
+    setTimeout(() => server.closeAllConnections(), SHUTDOWN_GRACE_MS).unref();
+
     server.close(() => {
       void disconnectDatabase().finally(() => process.exit(0));
     });
+    server.closeIdleConnections();
   };
-  process.on('SIGINT', shutdown);
-  process.on('SIGTERM', shutdown);
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
 }
 
 main().catch((error: unknown) => {
-  console.error('Failed to start the API', error);
+  logger.fatal({ err: error }, 'failed to start api');
   process.exit(1);
 });

@@ -59,6 +59,10 @@ export const router = createBrowserRouter([
         path: '/dashboard',
         lazy: async () => ({ Component: (await import('@/features/catalog/dashboard-page')).DashboardPage }),
       },
+      {
+        path: '/chat/:conversationId?',
+        lazy: async () => ({ Component: (await import('@/features/chat/chat-page')).ChatPage }),
+      },
     ],
   },
   { path: '*', element: <NotFoundPage /> },

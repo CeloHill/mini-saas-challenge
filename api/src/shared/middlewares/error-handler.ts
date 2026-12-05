@@ -10,6 +10,7 @@ import {
   ValidationError,
 } from '../errors/app-error.js';
 import { isDuplicateKeyError } from '../errors/mongo-errors.js';
+import { logger } from '../logger.js';
 
 export const notFound: RequestHandler = (req) => {
   throw new NotFoundError(`Rota ${req.method} ${req.path} não encontrada.`);
@@ -49,11 +50,16 @@ export function toAppError(error: unknown): AppError {
   return new InternalError();
 }
 
-export const errorHandler: ErrorRequestHandler = (error, _req, res, next) => {
-  if (res.headersSent) return next(error);
-
+export const errorHandler: ErrorRequestHandler = (error, req, res, _next) => {
   const appError = toAppError(error);
-  if (appError.status >= 500) console.error(error);
+  const log = req.log ?? logger;
+  if (appError.status >= 500) log.error({ err: error, code: appError.code }, 'request failed');
+
+  // On a stream (SSE) the headers are already out, so all that is left is to end it.
+  if (res.headersSent) {
+    res.end();
+    return;
+  }
 
   res.status(appError.status).json({
     error: {
@@ -61,5 +67,6 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, next) => {
       message: appError.message,
       ...(appError.details !== undefined && appError.status < 500 ? { details: appError.details } : {}),
     },
+    requestId: req.id,
   });
 };

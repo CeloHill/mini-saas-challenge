@@ -11,27 +11,41 @@ const GENERATED_JWT_SECRET_BYTES = 48;
 const DEFAULT_SESSION_TTL_SECONDS = 8 * 60 * 60;
 const DEFAULT_BCRYPT_COST = 12;
 
-const booleanish = z.enum(['true', 'false']).transform((value) => value === 'true');
+const booleanish = z.enum(['true', 'false', '1', '0']).transform((value) => value === 'true' || value === '1');
 
 const EnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(3333),
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   MONGODB_URI: z.string().min(1).default('mongodb://127.0.0.1:27017/mini-saas'),
   JWT_SECRET: z.string().trim().optional(),
   JWT_EXPIRES_IN_SECONDS: z.coerce.number().int().positive().default(DEFAULT_SESSION_TTL_SECONDS),
   BCRYPT_COST: z.coerce.number().int().min(4).max(15).default(DEFAULT_BCRYPT_COST),
   SESSION_COOKIE_SECURE: booleanish.optional(),
   CORS_ORIGINS: z.string().default('http://localhost:5173'),
+  TRUST_PROXY: z.coerce.number().int().min(0).default(0),
+  RATE_LIMIT_ENABLED: booleanish.default(true),
   DEMO_MODE: booleanish.optional(),
+  ANTHROPIC_API_KEY: z.string().trim().optional(),
+  ANTHROPIC_MODEL: z.string().min(1).default('claude-opus-5-5'),
+  ANTHROPIC_EFFORT: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).default('low'),
+  ANTHROPIC_MAX_TOKENS: z.coerce.number().int().min(1024).default(16000),
+  ANTHROPIC_REFUSAL_FALLBACK: booleanish.default(true),
+  CHAT_MAX_ITERATIONS: z.coerce.number().int().min(1).max(10).default(5),
+  CHAT_HISTORY_MESSAGES: z.coerce.number().int().min(0).max(100).default(20),
 });
 
 type ParsedEnv = z.infer<typeof EnvSchema>;
 
-export type Env = Omit<ParsedEnv, 'JWT_SECRET' | 'SESSION_COOKIE_SECURE' | 'CORS_ORIGINS' | 'DEMO_MODE'> & {
+export type Env = Omit<
+  ParsedEnv,
+  'JWT_SECRET' | 'SESSION_COOKIE_SECURE' | 'CORS_ORIGINS' | 'DEMO_MODE' | 'ANTHROPIC_API_KEY'
+> & {
   JWT_SECRET: string;
   jwtSecretGenerated: boolean;
   SESSION_COOKIE_SECURE: boolean;
   DEMO_MODE: boolean;
+  ANTHROPIC_API_KEY: string | undefined;
   corsOrigins: string[];
 };
 
@@ -44,7 +58,7 @@ export function loadEnv(): Env {
     throw new Error(`Invalid environment variables:\n${issues.join('\n')}`);
   }
 
-  const { JWT_SECRET, SESSION_COOKIE_SECURE, CORS_ORIGINS, DEMO_MODE, ...rest } = parsed.data;
+  const { JWT_SECRET, SESSION_COOKIE_SECURE, CORS_ORIGINS, DEMO_MODE, ANTHROPIC_API_KEY, ...rest } = parsed.data;
   const production = rest.NODE_ENV === 'production';
 
   if (JWT_SECRET && JWT_SECRET.length < MIN_JWT_SECRET_LENGTH) {
@@ -63,6 +77,7 @@ export function loadEnv(): Env {
     jwtSecretGenerated: !JWT_SECRET,
     SESSION_COOKIE_SECURE: SESSION_COOKIE_SECURE ?? production,
     DEMO_MODE: demoMode,
+    ANTHROPIC_API_KEY: ANTHROPIC_API_KEY || undefined,
     corsOrigins: CORS_ORIGINS.split(',')
       .map((origin) => origin.trim())
       .filter(Boolean),

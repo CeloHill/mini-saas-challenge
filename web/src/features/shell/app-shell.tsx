@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Check, Copy, LogOut, Menu, Store } from 'lucide-react';
+import { Check, Copy, LogOut, Menu, MessageSquareText, Store } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet } from 'react-router';
 import { Dialog as DialogPrimitive } from 'radix-ui';
@@ -15,7 +15,10 @@ import { cn } from '@/lib/utils';
 import { useSession } from '@/stores/session';
 import { AppFooter } from './app-footer';
 
-const NAV = [{ to: '/dashboard', label: 'Catálogo', icon: Store }];
+const NAV = [
+  { to: '/dashboard', label: 'Catálogo', icon: Store },
+  { to: '/chat', label: 'Assistente', icon: MessageSquareText },
+];
 
 function InviteCode({ code }: { code: string }) {
   const [copied, setCopied] = useState(false);

@@ -9,7 +9,7 @@ import {
   type ProductDto,
 } from './product.mapper.js';
 import type { ProductRepository } from './product.repository.js';
-import type { ProductInput, ProductListQuery, ProductPatch } from './product.schemas.js';
+import type { ProductInput, ProductListQuery, ProductPatch, ProductSort } from './product.schemas.js';
 
 export interface ProductPage {
   items: ProductDto[];
@@ -25,6 +25,15 @@ export interface CatalogStats {
   minPrice: number | null;
   maxPrice: number | null;
   categories: CategorySummaryDto[];
+}
+
+export interface ProductSearchParams {
+  search?: string;
+  category?: string;
+  minPrice?: number;
+  maxPrice?: number;
+  sort: ProductSort;
+  limit: number;
 }
 
 const NOT_FOUND = 'Produto não encontrado.';
@@ -49,6 +58,20 @@ export class ProductService {
       pageSize: query.pageSize,
       totalPages: Math.max(1, Math.ceil(total / query.pageSize)),
     };
+  }
+
+  // Used by the agent tools: same query as the HTTP route, without pagination.
+  async search(companyId: string, params: ProductSearchParams): Promise<{ items: ProductDto[]; total: number }> {
+    const { items, total } = await this.products.search(companyId, {
+      search: params.search,
+      category: params.category,
+      minPriceCents: params.minPrice === undefined ? undefined : amountToCents(params.minPrice),
+      maxPriceCents: params.maxPrice === undefined ? undefined : amountToCents(params.maxPrice),
+      sort: params.sort,
+      skip: 0,
+      limit: params.limit,
+    });
+    return { items: items.map(toProductDto), total };
   }
 
   // Another company's product answers 404, not 403, so its existence is not revealed.

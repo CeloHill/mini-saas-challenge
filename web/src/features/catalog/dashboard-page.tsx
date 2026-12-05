@@ -63,6 +63,14 @@ export function DashboardPage() {
   const [searchInput, setSearchInput] = useState(filters.search);
   const debouncedSearch = useDebounced(searchInput.trim());
 
+  // The URL can change without typing (the nav link clears it), so the field follows it. The trim
+  // comparison keeps the trailing space of someone still typing.
+  const [urlSearch, setUrlSearch] = useState(filters.search);
+  if (filters.search !== urlSearch) {
+    setUrlSearch(filters.search);
+    if (filters.search !== searchInput.trim()) setSearchInput(filters.search);
+  }
+
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
   const [viewing, setViewing] = useState<Product | null>(null);

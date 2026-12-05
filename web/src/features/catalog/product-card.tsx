@@ -18,7 +18,7 @@ export function ProductCard({ product, canManage, onOpen, onEdit, onDelete }: Pr
   return (
     <article className="group relative grid content-start gap-3">
       <div className="relative">
-        <ProductImage src={product.imageUrl} alt="" className="aspect-[4/3] rounded-lg" />
+        <ProductImage src={product.imageUrl} alt="" className="aspect-4/3 rounded-lg" />
         <PriceTag value={product.price} className="absolute bottom-3 left-3 text-[0.95rem] shadow-sm" />
         {canManage ? (
           <DropdownMenu>
@@ -63,7 +63,7 @@ export function ProductCard({ product, canManage, onOpen, onEdit, onDelete }: Pr
 export function ProductCardSkeleton() {
   return (
     <div className="grid content-start gap-3">
-      <Skeleton className="aspect-[4/3] rounded-lg" />
+      <Skeleton className="aspect-4/3 rounded-lg" />
       <div className="grid gap-2">
         <Skeleton className="h-3 w-20" />
         <Skeleton className="h-4 w-3/4" />

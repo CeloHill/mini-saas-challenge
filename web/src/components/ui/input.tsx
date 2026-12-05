@@ -64,8 +64,10 @@ export function Field({ id, label, error, hint, required, children, className }:
     'aria-invalid': error ? true : undefined,
     'aria-describedby': error ? `${id}-error` : hint ? `${id}-hint` : undefined,
   };
+  // content-start: next to a taller field in the same row, the extra height goes below the message
+  // instead of being spread between label, control and message.
   return (
-    <div className={cn('grid gap-1.5', className)}>
+    <div className={cn('grid content-start gap-1.5', className)}>
       <Label htmlFor={id}>
         {label}
         {required ? <RequiredMark /> : null}
@@ -87,7 +89,7 @@ export function Field({ id, label, error, hint, required, children, className }:
 export function FieldGroup({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
   const labelId = useId();
   return (
-    <div role="group" aria-labelledby={labelId} className={cn('grid gap-1.5', className)}>
+    <div role="group" aria-labelledby={labelId} className={cn('grid content-start gap-1.5', className)}>
       <p id={labelId} className={labelClass}>
         {label}
       </p>

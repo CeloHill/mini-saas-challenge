@@ -5,6 +5,13 @@ import { AuthService } from './modules/auth/auth.service.js';
 import { PasswordHasher } from './modules/auth/password.js';
 import { SessionCookie } from './modules/auth/session-cookie.js';
 import { TokenService } from './modules/auth/token.service.js';
+import { AnthropicGateway, type LlmGateway } from './modules/chat/agent/llm.js';
+import { createCatalogTools } from './modules/chat/agent/tools/catalog-tools.js';
+import { ToolRegistry } from './modules/chat/agent/tools/tool-registry.js';
+import { ChatController } from './modules/chat/chat.controller.js';
+import { ChatService } from './modules/chat/chat.service.js';
+import { ConversationRepository } from './modules/chat/conversation.repository.js';
+import { MessageRepository } from './modules/chat/message.repository.js';
 import { CompanyRepository } from './modules/companies/company.repository.js';
 import { DemoController } from './modules/demo/demo.controller.js';
 import { DemoService } from './modules/demo/demo.service.js';
@@ -13,7 +20,11 @@ import { ProductRepository } from './modules/products/product.repository.js';
 import { ProductService } from './modules/products/product.service.js';
 import { UserRepository } from './modules/users/user.repository.js';
 
-export function buildContainer(env: Env) {
+export interface ContainerOverrides {
+  llm?: LlmGateway | null;
+}
+
+export function buildContainer(env: Env, overrides: ContainerOverrides = {}) {
   const users = new UserRepository();
   const companies = new CompanyRepository();
 
@@ -27,12 +38,38 @@ export function buildContainer(env: Env) {
   const authService = new AuthService(users, companies, passwords, tokens);
   const productService = new ProductService(new ProductRepository());
 
+  // Without a key the API still starts; only POST /chat answers 503.
+  const gateway =
+    overrides.llm !== undefined
+      ? overrides.llm
+      : env.ANTHROPIC_API_KEY
+        ? new AnthropicGateway({
+            apiKey: env.ANTHROPIC_API_KEY,
+            model: env.ANTHROPIC_MODEL,
+            effort: env.ANTHROPIC_EFFORT,
+            maxTokens: env.ANTHROPIC_MAX_TOKENS,
+            refusalFallback: env.ANTHROPIC_REFUSAL_FALLBACK,
+          })
+        : null;
+
+  const chatService = new ChatService({
+    conversations: new ConversationRepository(),
+    messages: new MessageRepository(),
+    companies,
+    tools: new ToolRegistry(createCatalogTools(productService)),
+    gateway,
+    maxIterations: env.CHAT_MAX_ITERATIONS,
+    historyMessages: env.CHAT_HISTORY_MESSAGES,
+  });
+
   return {
     env,
+    chatConfigured: gateway !== null,
     authenticate: authenticate({ cookie: sessionCookie, tokens, users }),
     controllers: {
       auth: new AuthController(authService, sessionCookie),
       products: new ProductController(productService),
+      chat: new ChatController(chatService),
       demo: env.DEMO_MODE ? new DemoController(new DemoService(users)) : null,
     },
   };

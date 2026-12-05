@@ -1,12 +1,14 @@
 import { request, toQueryString } from './client';
 import type {
   CatalogStats,
+  Conversation,
   DemoAccounts,
   Product,
   ProductInput,
   ProductPage,
   ProductQuery,
   SessionView,
+  StoredMessage,
 } from './types';
 
 export interface RegisterInput {
@@ -36,4 +38,11 @@ export const productsApi = {
   create: (input: ProductInput) => request<Product>('/products', { method: 'POST', body: input }),
   update: (id: string, input: ProductInput) => request<Product>(`/products/${id}`, { method: 'PUT', body: input }),
   remove: (id: string) => request<void>(`/products/${id}`, { method: 'DELETE' }),
+};
+
+export const chatApi = {
+  status: () => request<{ configured: boolean }>('/chat/status'),
+  conversations: () => request<{ items: Conversation[] }>('/chat/conversations'),
+  messages: (conversationId: string) =>
+    request<{ items: StoredMessage[] }>(`/chat/conversations/${conversationId}/messages`),
 };

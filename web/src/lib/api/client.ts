@@ -9,6 +9,7 @@ export class ApiError extends Error {
     readonly code: string,
     message: string,
     readonly details: ErrorDetail[] = [],
+    readonly requestId?: string,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -17,6 +18,7 @@ export class ApiError extends Error {
 
 interface ErrorEnvelope {
   error?: { code?: string; message?: string; details?: ErrorDetail[] };
+  requestId?: string;
 }
 
 const NETWORK_MESSAGE = 'Não foi possível falar com a API. Confira se ela está rodando.';
@@ -35,6 +37,7 @@ export async function toApiError(response: Response): Promise<ApiError> {
     body.error?.code ?? `HTTP_${response.status}`,
     body.error?.message ?? fallback,
     body.error?.details ?? [],
+    body.requestId,
   );
 }
 

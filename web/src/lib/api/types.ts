@@ -79,6 +79,38 @@ export interface CatalogStats {
   categories: CategorySummary[];
 }
 
+export interface Conversation {
+  id: string;
+  title: string;
+  updatedAt: string;
+}
+
+export interface StoredToolCall {
+  name: string;
+  input: unknown;
+  ok: boolean;
+  summary: string;
+}
+
+export interface StoredMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  status: 'complete' | 'aborted' | 'error';
+  toolCalls: StoredToolCall[];
+  createdAt: string;
+}
+
+// Events of POST /chat with Accept: text/event-stream.
+export type ChatStreamEvent =
+  | { type: 'conversation'; conversationId: string; title: string }
+  | { type: 'status'; status: 'thinking' | 'calling_tools' }
+  | { type: 'text_delta'; text: string }
+  | { type: 'tool_start'; id: string; name: string; input: unknown }
+  | { type: 'tool_result'; id: string; name: string; ok: boolean; summary: string }
+  | { type: 'done'; reply: string; stopReason: string }
+  | { type: 'error'; code: string; message: string };
+
 export interface ErrorDetail {
   field: string;
   message: string;

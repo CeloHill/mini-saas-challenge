@@ -37,7 +37,7 @@ export function ProductDetailsDialog({ product, canManage, onOpenChange, onEdit,
             <ProductImage
               src={product.imageUrl}
               alt={product.name}
-              className="aspect-[4/3] sm:aspect-auto sm:min-h-full"
+              className="aspect-4/3 sm:aspect-auto sm:min-h-full"
             />
             <div className="grid content-start gap-4 p-6">
               <div className="grid gap-1.5 pr-8">

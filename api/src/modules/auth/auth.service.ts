@@ -6,6 +6,7 @@ import {
   InvalidTokenError,
   NotFoundError,
 } from '../../shared/errors/app-error.js';
+import { logger } from '../../shared/logger.js';
 import { normalizeText } from '../../shared/text.js';
 import type { CompanyRepository, CompanyView } from '../companies/company.repository.js';
 import { generateInviteCode } from '../companies/invite-code.js';
@@ -86,7 +87,7 @@ export class AuthService {
       return this.issue(user, company);
     } catch (error) {
       await this.companies.deleteById(company.id).catch((cleanupError: unknown) => {
-        console.error('Could not remove the company of a failed sign-up', company.id, cleanupError);
+        logger.error({ err: cleanupError, companyId: company.id }, 'could not remove the company of a failed sign-up');
       });
       throw error;
     }

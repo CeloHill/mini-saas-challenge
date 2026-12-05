@@ -67,8 +67,26 @@ export class PayloadTooLargeError extends AppError {
   }
 }
 
+export class TooManyRequestsError extends AppError {
+  constructor(message = 'Muitas requisições. Tente novamente em instantes.') {
+    super(429, 'TOO_MANY_REQUESTS', message);
+  }
+}
+
 export class InternalError extends AppError {
   constructor() {
     super(500, 'INTERNAL_ERROR', 'Erro interno. Tente novamente.');
+  }
+}
+
+export class ServiceUnavailableError extends AppError {
+  constructor(code: string, message: string) {
+    super(503, code, message);
+  }
+}
+
+export class UpstreamError extends AppError {
+  constructor(code: string, message: string, status = 502) {
+    super(status, code, message);
   }
 }

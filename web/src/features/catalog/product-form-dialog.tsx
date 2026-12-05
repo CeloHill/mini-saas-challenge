@@ -188,10 +188,10 @@ function ProductForm({ product, categories, mutations, saving, onDone }: Product
           </Field>
         </div>
 
-        <FieldGroup label="Imagem" className="content-start">
+        <FieldGroup label="Imagem">
           <div className="grid gap-3">
             <div className="relative">
-              <ProductImage src={imageUrl || null} alt="Prévia da imagem" className="aspect-[4/3] rounded-lg border" />
+              <ProductImage src={imageUrl || null} alt="Prévia da imagem" className="aspect-4/3 rounded-lg border" />
               {imageUrl ? (
                 <Button
                   variant="secondary"

@@ -30,7 +30,7 @@ export function LoginPage() {
   const acknowledgeEnd = useSession((s) => s.acknowledgeEnd);
   const [formError, setFormError] = useState<string | null>(null);
   const [pendingDemo, setPendingDemo] = useState<string | null>(null);
-  const demo = useQuery({ queryKey: ['demo-accounts'], queryFn: demoApi.accounts, retry: false, staleTime: Infinity });
+  const demo = useQuery({ queryKey: ['demo-accounts'], queryFn: demoApi.accounts, staleTime: Infinity });
   const demoCompanies = demo.data?.companies ?? [];
 
   const form = useForm<LoginForm>({ resolver: zodResolver(schema), defaultValues: { email: '', password: '' } });

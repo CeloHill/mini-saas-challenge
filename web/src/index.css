@@ -179,6 +179,72 @@
     -webkit-mask: radial-gradient(circle at var(--hole-x) 50%, transparent 0.17em, #000 calc(0.17em + 0.6px));
     mask: radial-gradient(circle at var(--hole-x) 50%, transparent 0.17em, #000 calc(0.17em + 0.6px));
   }
+
+  .prose-chat {
+    line-height: 1.65;
+  }
+  .prose-chat > * + * {
+    margin-top: 0.75em;
+  }
+  .prose-chat ul,
+  .prose-chat ol {
+    padding-left: 1.25em;
+  }
+  .prose-chat ul {
+    list-style: disc;
+  }
+  .prose-chat ol {
+    list-style: decimal;
+  }
+  .prose-chat li + li {
+    margin-top: 0.35em;
+  }
+  .prose-chat li::marker {
+    color: var(--muted-foreground);
+  }
+  .prose-chat strong {
+    font-weight: 650;
+  }
+  .prose-chat a {
+    color: var(--primary);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .prose-chat code {
+    font-size: 0.9em;
+    background: var(--muted);
+    border-radius: 4px;
+    padding: 0.1em 0.3em;
+  }
+  .prose-chat table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.925em;
+    display: block;
+    overflow-x: auto;
+  }
+  .prose-chat th,
+  .prose-chat td {
+    border-bottom: 1px solid var(--border);
+    padding: 0.45em 0.75em 0.45em 0;
+    text-align: left;
+    vertical-align: top;
+  }
+  .prose-chat th {
+    font-weight: 600;
+    color: var(--muted-foreground);
+  }
+  .prose-chat h1,
+  .prose-chat h2,
+  .prose-chat h3 {
+    font-weight: 650;
+    font-size: 1.05em;
+  }
+  .prose-chat .price-tag {
+    font-size: 0.9em;
+    margin: 0 0.1em;
+    vertical-align: 0.05em;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
