@@ -5,6 +5,7 @@ import { DEMO_PASSWORD, demoCompanies } from '../modules/demo/demo-data.js';
 import { amountToCents } from '../modules/products/product.mapper.js';
 import { ProductModel } from '../modules/products/product.model.js';
 import { UserModel } from '../modules/users/user.model.js';
+import { logger } from '../shared/logger.js';
 import { runAsSystem } from '../shared/tenancy/tenant-context.js';
 import { normalizeText } from '../shared/text.js';
 
@@ -70,6 +71,7 @@ export async function seedDatabase(passwords: PasswordHasher): Promise<SeedSumma
       });
     }
 
+    logger.info({ companies: summary.companies.map((c) => c.name) }, 'seed complete');
     return summary;
   });
 }

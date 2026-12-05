@@ -13,6 +13,7 @@ export default defineConfig({
       BCRYPT_COST: '4',
       RATE_LIMIT_ENABLED: 'false',
       JWT_SECRET: 'test-secret-with-at-least-thirty-two-chars!!',
+      UPLOAD_DIR: 'tmp-test-uploads',
     },
   },
 });

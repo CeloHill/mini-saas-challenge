@@ -1,15 +1,16 @@
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 
-// npm scripts run inside api/, while the .env is shared at the repository root.
-const ENV_FILE = resolve(process.cwd(), '..', '.env');
+// The .env is shared at the repository root, three levels above this file in both src/ and dist/.
+const ENV_FILE = fileURLToPath(new URL('../../../.env', import.meta.url));
 
 const MIN_JWT_SECRET_LENGTH = 32;
 const GENERATED_JWT_SECRET_BYTES = 48;
 const DEFAULT_SESSION_TTL_SECONDS = 8 * 60 * 60;
 const DEFAULT_BCRYPT_COST = 12;
+const DEFAULT_UPLOAD_MAX_BYTES = 2 * 1024 * 1024;
 
 const booleanish = z.enum(['true', 'false', '1', '0']).transform((value) => value === 'true' || value === '1');
 
@@ -22,10 +23,13 @@ const EnvSchema = z.object({
   JWT_EXPIRES_IN_SECONDS: z.coerce.number().int().positive().default(DEFAULT_SESSION_TTL_SECONDS),
   BCRYPT_COST: z.coerce.number().int().min(4).max(15).default(DEFAULT_BCRYPT_COST),
   SESSION_COOKIE_SECURE: booleanish.optional(),
-  CORS_ORIGINS: z.string().default('http://localhost:5173'),
+  CORS_ORIGINS: z.string().default('http://localhost:5173,http://localhost:8080'),
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
   RATE_LIMIT_ENABLED: booleanish.default(true),
+  UPLOAD_DIR: z.string().default('uploads'),
+  UPLOAD_MAX_BYTES: z.coerce.number().int().positive().default(DEFAULT_UPLOAD_MAX_BYTES),
   DEMO_MODE: booleanish.optional(),
+  SEED_ON_START: booleanish.default(false),
   ANTHROPIC_API_KEY: z.string().trim().optional(),
   ANTHROPIC_MODEL: z.string().min(1).default('claude-opus-5-5'),
   ANTHROPIC_EFFORT: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).default('low'),
@@ -68,6 +72,8 @@ export function parseEnv(source: NodeJS.ProcessEnv): Env {
   // Demo mode publishes the demo accounts and their password.
   const demoMode = DEMO_MODE ?? !production;
   if (demoMode && production) throw new Error('DEMO_MODE cannot be on in production.');
+  // The seed creates accounts with a public password.
+  if (rest.SEED_ON_START && production) throw new Error('SEED_ON_START cannot be on in production.');
 
   return {
     ...rest,

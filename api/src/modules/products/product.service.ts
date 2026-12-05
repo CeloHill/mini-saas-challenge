@@ -1,5 +1,5 @@
 import type { AuthContext } from '../../shared/auth/auth-context.js';
-import { ConflictError, NotFoundError } from '../../shared/errors/app-error.js';
+import { ConflictError, NotFoundError, ValidationError } from '../../shared/errors/app-error.js';
 import { isDuplicateKeyError } from '../../shared/errors/mongo-errors.js';
 import {
   amountToCents,
@@ -9,7 +9,13 @@ import {
   type ProductDto,
 } from './product.mapper.js';
 import type { ProductRepository } from './product.repository.js';
-import type { ProductInput, ProductListQuery, ProductPatch, ProductSort } from './product.schemas.js';
+import {
+  isUploadPath,
+  type ProductInput,
+  type ProductListQuery,
+  type ProductPatch,
+  type ProductSort,
+} from './product.schemas.js';
 
 export interface ProductPage {
   items: ProductDto[];
@@ -82,6 +88,7 @@ export class ProductService {
   }
 
   async create(auth: AuthContext, input: ProductInput): Promise<ProductDto> {
+    this.assertImageOwnership(auth, input.imageUrl);
     try {
       const record = await this.products.create(auth.companyId, {
         name: input.name,
@@ -97,6 +104,7 @@ export class ProductService {
   }
 
   async update(auth: AuthContext, id: string, changes: ProductInput | ProductPatch): Promise<ProductDto> {
+    if (changes.imageUrl !== undefined) this.assertImageOwnership(auth, changes.imageUrl);
     const doc = await this.products.findDocument(auth.companyId, id);
     if (!doc) throw new NotFoundError(NOT_FOUND);
 
@@ -127,6 +135,15 @@ export class ProductService {
       maxPrice: categories.length ? Math.max(...categories.map((c) => c.maxPrice)) : null,
       categories,
     };
+  }
+
+  // An uploaded image path is valid only inside the caller's own company folder.
+  private assertImageOwnership(auth: AuthContext, imageUrl: string | null | undefined): void {
+    if (imageUrl && isUploadPath(imageUrl) && !imageUrl.startsWith(`/uploads/${auth.companyId}/`)) {
+      throw new ValidationError('Dados inválidos.', [
+        { field: 'imageUrl', message: 'Imagem não pertence à sua empresa.' },
+      ]);
+    }
   }
 
   private translate(error: unknown): unknown {

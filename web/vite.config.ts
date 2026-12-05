@@ -19,6 +19,8 @@ export default defineConfig({
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api/, ''),
       },
+      // Uploaded images keep their /uploads path, the same one nginx proxies in Docker.
+      '/uploads': { target: apiTarget, changeOrigin: true },
     },
   },
   build: {

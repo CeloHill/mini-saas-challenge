@@ -3,6 +3,8 @@ import { loadEnv } from './config/env.js';
 import { buildContainer } from './container.js';
 import { connectDatabase, disconnectDatabase } from './db/connection.js';
 import { ensureIndexes } from './db/models.js';
+import { PasswordHasher } from './modules/auth/password.js';
+import { seedDatabase } from './scripts/seed-database.js';
 import { logger } from './shared/logger.js';
 
 const SHUTDOWN_GRACE_MS = 5_000;
@@ -20,6 +22,9 @@ async function main(): Promise<void> {
   await connectDatabase(env.MONGODB_URI);
   await ensureIndexes();
   logger.info('database connected');
+
+  // Docker Compose turns this on, so the evaluation environment starts with the demo data.
+  if (env.SEED_ON_START) await seedDatabase(new PasswordHasher(env.BCRYPT_COST));
 
   const container = buildContainer(env);
   if (!container.chatConfigured) {
@@ -49,7 +54,11 @@ async function main(): Promise<void> {
     setTimeout(() => server.closeAllConnections(), SHUTDOWN_GRACE_MS).unref();
 
     server.close(() => {
-      void disconnectDatabase().finally(() => process.exit(0));
+      // Replies cut by the shutdown are still being stored, so the database closes after them.
+      void container.chatService
+        .waitForReplies()
+        .then(() => disconnectDatabase())
+        .finally(() => process.exit(0));
     });
     server.closeIdleConnections();
   };

@@ -88,6 +88,12 @@ describe('demo accounts', () => {
 });
 
 describe('client errors raised by Express middlewares keep their 4xx status', () => {
+  it('a missing uploaded image is a 404 in the error envelope', async () => {
+    const res = await request(app).get('/uploads/0123456789abcdef01234567/missing.png');
+    expect(res.status).toBe(404);
+    expect(res.body.error.code).toBe('NOT_FOUND');
+  });
+
   it('an unsupported charset is a 415, not a 500', async () => {
     const res = await request(app)
       .post('/auth/login')
@@ -140,10 +146,11 @@ describe('environment rules', () => {
     expect(() => parseEnv({ JWT_SECRET: 'short' })).toThrow(/at least 32/);
   });
 
-  it('production requires a secret and refuses demo mode', () => {
+  it('production requires a secret and refuses demo mode and the seed on start', () => {
     expect(() => parseEnv({ NODE_ENV: 'production' })).toThrow(/JWT_SECRET is required/);
     const production = { NODE_ENV: 'production', JWT_SECRET: productionSecret };
     expect(() => parseEnv({ ...production, DEMO_MODE: 'true' })).toThrow(/DEMO_MODE/);
+    expect(() => parseEnv({ ...production, SEED_ON_START: 'true' })).toThrow(/SEED_ON_START/);
   });
 
   it('production defaults to Secure cookies and no demo mode; development to the opposite', () => {

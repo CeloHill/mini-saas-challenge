@@ -1,3 +1,4 @@
+import { rm } from 'node:fs/promises';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import type { TestProject } from 'vitest/node';
 
@@ -12,6 +13,7 @@ export async function setup(project: TestProject): Promise<void> {
 
 export async function teardown(): Promise<void> {
   await server?.stop();
+  await rm('tmp-test-uploads', { recursive: true, force: true });
 }
 
 declare module 'vitest' {

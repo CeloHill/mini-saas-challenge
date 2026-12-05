@@ -3,6 +3,12 @@ dist/
 coverage/
 *.tsbuildinfo
 
+# Uploaded images (local dev) and the test run's own folder.
+/uploads/
+/api/uploads/
+/tmp-test-uploads/
+/api/tmp-test-uploads/
+
 .env
 .env.*
 !.env.example

@@ -22,11 +22,12 @@
     "test": "npm run test -w api && npm run test -w web",
     "lint": "eslint .",
     "typecheck": "npm run typecheck -w api && npm run typecheck -w web",
-    "format": "prettier --write \"api/**/*.ts\" \"web/src/**/*.{ts,tsx,css}\" web/vite.config.ts web/index.html",
-    "format:check": "prettier --check \"api/**/*.ts\" \"web/src/**/*.{ts,tsx,css}\" web/vite.config.ts web/index.html",
+    "format": "prettier --write \"api/**/*.ts\" \"web/src/**/*.{ts,tsx,css}\" web/vite.config.ts web/index.html \"scripts/**/*.mjs\"",
+    "format:check": "prettier --check \"api/**/*.ts\" \"web/src/**/*.{ts,tsx,css}\" web/vite.config.ts web/index.html \"scripts/**/*.mjs\"",
     "check": "npm run lint && npm run format:check && npm run typecheck && npm test",
     "db:up": "docker compose up -d mongo",
-    "db:down": "docker compose stop mongo"
+    "db:down": "docker compose stop mongo",
+    "prove:isolation": "node scripts/prove-isolation.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

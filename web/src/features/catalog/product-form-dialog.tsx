@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Loader2, X } from 'lucide-react';
-import { useId, useState } from 'react';
+import { ImagePlus, Link2, Loader2, Upload, X } from 'lucide-react';
+import { useId, useRef, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -16,14 +16,19 @@ import {
 import { CurrencyInput } from '@/components/ui/currency-input';
 import { Field, FieldGroup, Input, RequiredNote, Textarea } from '@/components/ui/input';
 import { ApiError } from '@/lib/api/client';
+import { uploadsApi } from '@/lib/api/endpoints';
 import type { Product, ProductInput } from '@/lib/api/types';
 import { parseBRLInput, toBRLInput } from '@/lib/format';
 import { applyServerErrors } from '@/lib/form-errors';
+import { cn } from '@/lib/utils';
 import { ProductImage } from './product-image';
 import { useProductMutations } from './use-catalog';
 
+const MAX_UPLOAD_BYTES = 2 * 1024 * 1024;
+const ACCEPTED_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
+
 const isImageUrl = (value: string) => {
-  if (value === '') return true;
+  if (value === '' || /^\/uploads\//.test(value)) return true;
   try {
     return ['http:', 'https:'].includes(new URL(value).protocol);
   } catch {
@@ -42,7 +47,7 @@ const schema = z.object({
       ctx.addIssue({ code: 'custom', message: 'Use no máximo duas casas decimais.' });
   }),
   description: z.string().trim().min(1, 'Informe a descrição.').max(2000, 'Descrição muito longa.'),
-  imageUrl: z.string().trim().max(500).refine(isImageUrl, 'Use um link http(s).'),
+  imageUrl: z.string().trim().max(500).refine(isImageUrl, 'Use um link http(s) ou envie um arquivo.'),
 });
 type ProductForm = z.infer<typeof schema>;
 
@@ -96,6 +101,12 @@ interface ProductFormProps {
 function ProductForm({ product, categories, mutations, saving, onDone }: ProductFormProps) {
   const { create, update } = mutations;
   const [formError, setFormError] = useState<string | null>(null);
+  const [imageMode, setImageMode] = useState<'link' | 'upload'>(
+    product?.imageUrl?.startsWith('/uploads/') ? 'upload' : 'link',
+  );
+  const [uploading, setUploading] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const chooseFile = useRef<HTMLButtonElement>(null);
   const categoryListId = useId();
 
   const form = useForm<ProductForm>({ resolver: zodResolver(schema), defaultValues: toForm(product) });
@@ -104,8 +115,25 @@ function ProductForm({ product, categories, mutations, saving, onDone }: Product
 
   const removeImage = () => {
     form.setValue('imageUrl', '', { shouldDirty: true, shouldValidate: true });
-    // The remove button disappears with the image, so focus moves back to the link field.
-    form.setFocus('imageUrl');
+    // The remove button disappears with the image, so focus moves to the active image control.
+    if (imageMode === 'link') form.setFocus('imageUrl');
+    else chooseFile.current?.focus();
+  };
+
+  const handleFile = async (file: File | undefined) => {
+    if (!file) return;
+    if (!ACCEPTED_TYPES.includes(file.type)) return toast.error('Use uma imagem PNG, JPEG ou WebP.');
+    if (file.size > MAX_UPLOAD_BYTES) return toast.error('A imagem pode ter no máximo 2 MB.');
+    setUploading(true);
+    try {
+      const { url } = await uploadsApi.image(file);
+      form.setValue('imageUrl', url, { shouldDirty: true, shouldValidate: true });
+    } catch (error) {
+      toast.error(error instanceof ApiError ? error.message : 'Não foi possível enviar a imagem.');
+    } finally {
+      setUploading(false);
+      if (fileInput.current) fileInput.current.value = '';
+    }
   };
 
   const submit = (values: ProductForm) => {
@@ -203,18 +231,69 @@ function ProductForm({ product, categories, mutations, saving, onDone }: Product
                   <X />
                 </Button>
               ) : null}
+              {uploading ? (
+                <div className="absolute inset-0 grid place-items-center rounded-lg bg-background/70">
+                  <Loader2 className="size-5 animate-spin text-primary" aria-label="Enviando imagem" />
+                </div>
+              ) : null}
             </div>
 
-            <Field
-              id="product-image"
-              label="Link da imagem"
-              error={errors.imageUrl?.message}
-              className="[&>label]:sr-only"
+            <div
+              role="group"
+              aria-label="Origem da imagem"
+              className="grid grid-cols-2 rounded-md bg-muted p-0.5 text-xs"
             >
-              {(control) => (
-                <Input placeholder="https://" inputMode="url" {...control} {...form.register('imageUrl')} />
-              )}
-            </Field>
+              {(['link', 'upload'] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-pressed={imageMode === mode}
+                  onClick={() => setImageMode(mode)}
+                  className={cn(
+                    'flex items-center justify-center gap-1.5 rounded-[5px] py-1.5 font-medium text-muted-foreground transition-colors',
+                    imageMode === mode && 'bg-card text-foreground shadow-sm',
+                  )}
+                >
+                  {mode === 'link' ? <Link2 className="size-3.5" /> : <Upload className="size-3.5" />}
+                  {mode === 'link' ? 'Link' : 'Arquivo'}
+                </button>
+              ))}
+            </div>
+
+            {imageMode === 'link' ? (
+              <Field
+                id="product-image"
+                label="Link da imagem"
+                error={errors.imageUrl?.message}
+                className="[&>label]:sr-only"
+              >
+                {(control) => (
+                  <Input placeholder="https://" inputMode="url" {...control} {...form.register('imageUrl')} />
+                )}
+              </Field>
+            ) : (
+              <div className="grid gap-1.5">
+                <input
+                  ref={fileInput}
+                  type="file"
+                  accept={ACCEPTED_TYPES.join(',')}
+                  hidden
+                  onChange={(event) => void handleFile(event.target.files?.[0])}
+                />
+                <Button
+                  ref={chooseFile}
+                  variant="outline"
+                  onClick={() => fileInput.current?.click()}
+                  disabled={uploading}
+                >
+                  <ImagePlus /> Escolher arquivo
+                </Button>
+                <p className="text-xs text-muted-foreground">PNG, JPEG ou WebP, até 2 MB.</p>
+                {errors.imageUrl?.message ? (
+                  <p className="text-sm text-destructive">{errors.imageUrl.message}</p>
+                ) : null}
+              </div>
+            )}
           </div>
         </FieldGroup>
       </form>
@@ -229,7 +308,7 @@ function ProductForm({ product, categories, mutations, saving, onDone }: Product
         <Button variant="outline" onClick={onDone} disabled={saving}>
           Cancelar
         </Button>
-        <Button type="submit" form="product-form" disabled={saving}>
+        <Button type="submit" form="product-form" disabled={saving || uploading}>
           {saving ? <Loader2 className="animate-spin" /> : null}
           {product ? 'Salvar alterações' : 'Criar produto'}
         </Button>

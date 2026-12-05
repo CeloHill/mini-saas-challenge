@@ -49,9 +49,11 @@ interface RequestOptions {
 }
 
 export async function rawRequest(path: string, options: RequestOptions = {}): Promise<Response> {
+  // FormData sets its own multipart Content-Type with the boundary.
+  const isForm = options.body instanceof FormData;
   const headers = {
     Accept: 'application/json',
-    ...(options.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+    ...(options.body !== undefined && !isForm ? { 'Content-Type': 'application/json' } : {}),
     ...options.headers,
   };
 
@@ -60,7 +62,7 @@ export async function rawRequest(path: string, options: RequestOptions = {}): Pr
     response = await fetch(`${API_BASE}${path}`, {
       method: options.method ?? 'GET',
       headers,
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      body: options.body === undefined ? undefined : isForm ? (options.body as FormData) : JSON.stringify(options.body),
       signal: options.signal,
       credentials: 'same-origin',
     });

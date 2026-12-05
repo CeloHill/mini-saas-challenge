@@ -1,8 +1,19 @@
 import request from 'supertest';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createApp } from '../src/app.js';
+import { buildContainer } from '../src/container.js';
+import type { LlmGateway } from '../src/modules/chat/agent/llm.js';
 import { MessageModel } from '../src/modules/chat/message.model.js';
 import { runAsSystem } from '../src/shared/tenancy/tenant-context.js';
-import { withSession, createProduct, makeApp, registerAdmin, registerMember, type Session } from './helpers/app.js';
+import {
+  withSession,
+  createProduct,
+  makeApp,
+  registerAdmin,
+  registerMember,
+  testEnv,
+  type Session,
+} from './helpers/app.js';
 import { clearDatabase } from './helpers/db.js';
 import { FakeLlm } from './helpers/fake-llm.js';
 
@@ -204,5 +215,46 @@ describe('POST /chat', () => {
       status: 'error',
       toolCalls: [{ name: 'search_products', input: { query: 'cafe' }, ok: true, summary: '1 produto encontrado' }],
     });
+  });
+});
+
+describe('shutdown', () => {
+  it('waits for a reply in progress to be stored before the database closes', async () => {
+    const llm = new FakeLlm([{ text: 'Olá!' }]);
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    // Holds the model turn open until the test releases it.
+    const gateway: LlmGateway = {
+      model: llm.model,
+      streamTurn(turnRequest, signal) {
+        const turn = llm.streamTurn(turnRequest, signal);
+        const events = (async function* () {
+          await gate;
+          yield* turn.events;
+        })();
+        return { ...turn, events };
+      },
+    };
+    const container = buildContainer(testEnv, { llm: gateway });
+    const app = createApp(container);
+    const session = await registerAdmin(app);
+
+    const reply = request(app)
+      .post('/chat')
+      .set(withSession(session))
+      .send({ message: 'Oi' })
+      .then((res) => res);
+    await vi.waitFor(() => expect(llm.requests).toHaveLength(1));
+
+    let drained = false;
+    const drain = container.chatService.waitForReplies().then(() => (drained = true));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(drained).toBe(false);
+
+    release();
+    await drain;
+    const saved = await runAsSystem('test', () => MessageModel.find({ role: 'assistant' }).lean());
+    expect(saved).toHaveLength(1);
+    expect((await reply).status).toBe(200);
   });
 });

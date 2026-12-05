@@ -41,7 +41,16 @@ function toHistory(messages: MessageView[]): LlmMessageParam[] {
 }
 
 export class ChatService {
+  private repliesInProgress = 0;
+  private waitingForReplies: Array<() => void> = [];
+
   constructor(private readonly deps: ChatServiceDeps) {}
+
+  // Shutdown waits on this, so a reply cut by the shutdown is stored before the database closes.
+  waitForReplies(): Promise<void> {
+    if (this.repliesInProgress === 0) return Promise.resolve();
+    return new Promise((resolve) => this.waitingForReplies.push(resolve));
+  }
 
   get isConfigured(): boolean {
     return this.deps.gateway !== null;
@@ -100,6 +109,7 @@ export class ChatService {
     const toolInputs = new Map<string, unknown>();
     let result: AgentResult | undefined;
 
+    this.repliesInProgress++;
     try {
       for await (const event of runAgent({
         gateway,
@@ -130,6 +140,7 @@ export class ChatService {
     } finally {
       // In finally, so interrupted and failed replies are stored too, marked so they never go back to the model.
       await this.persistAssistant(auth, conversation.id, gateway.model, status, result, partialReply, partialTools);
+      if (--this.repliesInProgress === 0) for (const resolve of this.waitingForReplies.splice(0)) resolve();
     }
   }
 

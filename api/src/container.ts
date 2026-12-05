@@ -18,10 +18,13 @@ import { DemoService } from './modules/demo/demo.service.js';
 import { ProductController } from './modules/products/product.controller.js';
 import { ProductRepository } from './modules/products/product.repository.js';
 import { ProductService } from './modules/products/product.service.js';
+import { UploadController } from './modules/uploads/upload.controller.js';
+import { LocalDiskStorage, type StorageProvider } from './modules/uploads/storage.js';
 import { UserRepository } from './modules/users/user.repository.js';
 
 export interface ContainerOverrides {
   llm?: LlmGateway | null;
+  storage?: StorageProvider;
 }
 
 export function buildContainer(env: Env, overrides: ContainerOverrides = {}) {
@@ -37,6 +40,7 @@ export function buildContainer(env: Env, overrides: ContainerOverrides = {}) {
 
   const authService = new AuthService(users, companies, passwords, tokens);
   const productService = new ProductService(new ProductRepository());
+  const storage = overrides.storage ?? new LocalDiskStorage(env.UPLOAD_DIR);
 
   // Without a key the API still starts; only POST /chat answers 503.
   const gateway =
@@ -65,11 +69,13 @@ export function buildContainer(env: Env, overrides: ContainerOverrides = {}) {
   return {
     env,
     chatConfigured: gateway !== null,
+    chatService,
     authenticate: authenticate({ cookie: sessionCookie, tokens, users }),
     controllers: {
       auth: new AuthController(authService, sessionCookie),
       products: new ProductController(productService),
       chat: new ChatController(chatService),
+      uploads: new UploadController(storage),
       demo: env.DEMO_MODE ? new DemoController(new DemoService(users)) : null,
     },
   };

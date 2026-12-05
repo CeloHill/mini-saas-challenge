@@ -3,7 +3,15 @@ import { z } from 'zod';
 export const PRODUCT_SORTS = ['newest', 'price_asc', 'price_desc', 'name_asc'] as const;
 export type ProductSort = (typeof PRODUCT_SORTS)[number];
 
-function isHttpUrl(value: string): boolean {
+const UPLOAD_PATH = /^\/uploads\/[a-f0-9]{24}\/[a-f0-9-]{36}\.(png|jpg|jpeg|webp)$/i;
+
+export function isUploadPath(value: string): boolean {
+  return UPLOAD_PATH.test(value);
+}
+
+// An image is an external http(s) link or a file uploaded through POST /uploads/images.
+function isAllowedImageUrl(value: string): boolean {
+  if (isUploadPath(value)) return true;
   try {
     const url = new URL(value);
     return url.protocol === 'https:' || url.protocol === 'http:';
@@ -22,7 +30,7 @@ const imageUrlValue = z
       .string()
       .trim()
       .max(500, 'URL de imagem muito longa.')
-      .refine(isHttpUrl, 'URL de imagem inválida (use http/https).'),
+      .refine(isAllowedImageUrl, 'URL de imagem inválida (use http/https).'),
   ])
   .transform((value) => value || null);
 

@@ -7,6 +7,8 @@ const SAFE_REQUEST_ID = /^[A-Za-z0-9_-]{8,64}$/;
 // Logs only id, method, URL and status, so cookies and bodies never reach the output.
 export const httpLogger = pinoHttp({
   logger,
+  // The Docker healthcheck polls /health every few seconds.
+  autoLogging: { ignore: (req) => req.url === '/health' },
   genReqId: (req, res) => {
     const incoming = req.headers['x-request-id'];
     const id = typeof incoming === 'string' && SAFE_REQUEST_ID.test(incoming) ? incoming : randomUUID();
