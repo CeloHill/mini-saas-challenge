@@ -39,6 +39,9 @@ Without a key the API still starts, `GET /health` reports `"chat": "missing_api_
 | `npm run seed` | creates or refreshes the demo data |
 | `npm run build` | compiles the API and builds the web app |
 | `npm run typecheck` | type-checks both apps |
+| `npm test` | runs the API and web test suites |
+| `npm run lint`, `npm run format` | ESLint, and Prettier rewriting the files |
+| `npm run check` | lint, format check, typecheck and tests: what has to pass before a commit |
 | `npm run db:up`, `npm run db:down` | starts or stops the MongoDB container |
 
 ## Demo accounts
@@ -95,6 +98,8 @@ The challenge calls the tenant key `company_id`; in the code it is `companyId`, 
 3. A Mongoose plugin adds the `companyId` filter to every query, update, delete and aggregation on tenant data, and throws when there is no context (fail-closed). Moving a document to another company, bulk writes and `$lookup` into other collections are blocked too.
 
 Repositories also pass `companyId` explicitly, so the plugin is a second line of defense. A product from another company answers 404, not 403, so its existence is not revealed.
+
+ESLint blocks the known ways around the plugin: only repositories may import a model, and both `Model.collection` and the `middleware` option (which skips the plugin hooks) are errors.
 
 ## AI agent
 
@@ -194,9 +199,27 @@ api/src/
   modules/        one folder per domain: auth, companies, users, products, chat, demo
   shared/         code used by every module: errors, middlewares, tenancy, validation
   scripts/        database seed
+api/test/         API tests, run against an in-memory MongoDB
 ```
 
 Inside a module the flow is route → controller (HTTP) → service (business rules) → repository (database).
+
+## Tests
+
+```bash
+npm test
+```
+
+No Docker or running database is needed: the API tests start an in-memory MongoDB (`mongodb-memory-server` with MongoDB 7.0.14, the version of the compose image, pinned in the root `package.json` and downloaded once by `npm install`), and each test file gets its own database. Tests never read your `.env`; their settings live in `api/vitest.config.ts`, and the agent runs against a scripted fake model, so no Anthropic key is used.
+
+| Suite | What it proves |
+|---|---|
+| `tenant-plugin` | every operation without a tenant context fails; filters, updates, aggregations and `$lookup` stay inside one company; 50 interleaved requests across companies never mix data |
+| `products` | CRUD and validation; company B gets 404 on company A's products; a `companyId` in the body is ignored; users get 403 on writes |
+| `access`, `auth` | every private route answers 401 without a session; registration roles, invite codes, cookie flags, logout revoking the token |
+| `agent`, `chat` | the loop runs tools against the database, never returns another company's products, stops on refusals and cut-off turns; JSON and SSE replies, history, conversations private per user |
+| `platform` | CSRF origin check, demo endpoint, login rate limit, environment rules |
+| web `lib/` | SSE parser (chunks cut anywhere, even inside a UTF-8 character), currency mask, price tags, formatting |
 
 ## Frontend
 

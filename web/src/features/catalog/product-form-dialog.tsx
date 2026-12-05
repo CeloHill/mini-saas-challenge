@@ -211,7 +211,9 @@ function ProductForm({ product, categories, mutations, saving, onDone }: Product
               error={errors.imageUrl?.message}
               className="[&>label]:sr-only"
             >
-              {(control) => <Input placeholder="https://" inputMode="url" {...control} {...form.register('imageUrl')} />}
+              {(control) => (
+                <Input placeholder="https://" inputMode="url" {...control} {...form.register('imageUrl')} />
+              )}
             </Field>
           </div>
         </FieldGroup>

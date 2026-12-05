@@ -1,12 +1,13 @@
 node_modules/
 dist/
+coverage/
 *.tsbuildinfo
 
 .env
 .env.*
 !.env.example
 
-# The shared VS Code files only teach the editor about Tailwind.
+# Shared VS Code files: recommended extensions and Tailwind support.
 .DS_Store
 .idea/
 .vscode/*

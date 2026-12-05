@@ -49,10 +49,9 @@ export type Env = Omit<
   corsOrigins: string[];
 };
 
-export function loadEnv(): Env {
-  if (existsSync(ENV_FILE)) process.loadEnvFile(ENV_FILE);
-
-  const parsed = EnvSchema.safeParse(process.env);
+// Pure, so tests can check each rule without touching process.env or the .env file.
+export function parseEnv(source: NodeJS.ProcessEnv): Env {
+  const parsed = EnvSchema.safeParse(source);
   if (!parsed.success) {
     const issues = parsed.error.issues.map((issue) => `  - ${issue.path.join('.')}: ${issue.message}`);
     throw new Error(`Invalid environment variables:\n${issues.join('\n')}`);
@@ -82,4 +81,10 @@ export function loadEnv(): Env {
       .map((origin) => origin.trim())
       .filter(Boolean),
   };
+}
+
+// Tests never read the developer's .env: they set their own variables in vitest.config.ts.
+export function loadEnv(): Env {
+  if (process.env.NODE_ENV !== 'test' && existsSync(ENV_FILE)) process.loadEnvFile(ENV_FILE);
+  return parseEnv(process.env);
 }

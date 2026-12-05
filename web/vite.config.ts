@@ -1,7 +1,7 @@
 import { fileURLToPath, URL } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig } from 'vitest/config';
 
 const apiTarget = process.env.VITE_API_PROXY_TARGET ?? 'http://localhost:3333';
 
@@ -24,5 +24,9 @@ export default defineConfig({
   build: {
     // About 200 kB gzipped for React, router, query and zod; the dashboard is already lazy-loaded.
     chunkSizeWarningLimit: 700,
+  },
+  test: {
+    include: ['src/**/*.test.ts'],
+    environment: 'node',
   },
 });

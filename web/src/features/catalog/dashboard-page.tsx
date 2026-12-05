@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, Eye, PackageOpen, Plus, RotateCw, Search, X } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -39,20 +39,22 @@ function useCatalogFilters() {
     sort: (SORTS.some((s) => s.value === sortParam) ? sortParam : 'newest') as ProductSort,
     page: Math.max(1, Number(params.get('pagina')) || 1),
   };
-  const update = (changes: Partial<Record<'busca' | 'categoria' | 'ordem' | 'pagina', string | null>>) => {
-    setParams(
-      (current) => {
-        const next = new URLSearchParams(current);
-        for (const [key, value] of Object.entries(changes)) {
-          if (value === null || value === '') next.delete(key);
-          else next.set(key, value);
-        }
-        if (!('pagina' in changes)) next.delete('pagina');
-        return next;
-      },
-      { replace: true },
-    );
-  };
+  const update = useCallback(
+    (changes: Partial<Record<'busca' | 'categoria' | 'ordem' | 'pagina', string | null>>) =>
+      setParams(
+        (current) => {
+          const next = new URLSearchParams(current);
+          for (const [key, value] of Object.entries(changes)) {
+            if (value === null || value === '') next.delete(key);
+            else next.set(key, value);
+          }
+          if (!('pagina' in changes)) next.delete('pagina');
+          return next;
+        },
+        { replace: true },
+      ),
+    [setParams],
+  );
   return { filters, update };
 }
 
@@ -76,9 +78,12 @@ export function DashboardPage() {
   const [viewing, setViewing] = useState<Product | null>(null);
   const [deleting, setDeleting] = useState<Product | null>(null);
 
-  useEffect(() => {
-    if (debouncedSearch !== filters.search) update({ busca: debouncedSearch });
-  }, [debouncedSearch]);
+  // Runs when the debounced text changes and reads the current URL without reacting to it, so a URL
+  // cleared elsewhere (the nav link) is not overwritten by text typed before.
+  const applySearch = useEffectEvent((search: string) => {
+    if (search !== filters.search) update({ busca: search });
+  });
+  useEffect(() => applySearch(debouncedSearch), [debouncedSearch]);
 
   const stats = useCatalogStats();
   const products = useProducts({
@@ -92,7 +97,7 @@ export function DashboardPage() {
   const totalPages = products.data?.totalPages;
   useEffect(() => {
     if (totalPages !== undefined && totalPages > 0 && filters.page > totalPages) update({ pagina: String(totalPages) });
-  }, [totalPages, filters.page]);
+  }, [totalPages, filters.page, update]);
 
   const categories = useMemo(() => stats.data?.categories.map((c) => c.category) ?? [], [stats.data]);
   const hasFilters = Boolean(filters.search || filters.category);

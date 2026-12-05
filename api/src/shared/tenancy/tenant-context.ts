@@ -9,6 +9,10 @@ export function runAsSystem<T>(reason: string, fn: () => T | PromiseLike<T>): Pr
   return storage.run({ kind: 'system', reason }, async () => await fn());
 }
 
+export function runWithTenant<T>(scope: { companyId: string }, fn: () => T | PromiseLike<T>): Promise<T> {
+  return storage.run({ kind: 'tenant', companyId: scope.companyId }, async () => await fn());
+}
+
 export function enterTenantScope(scope: { companyId: string }, next: () => void): void {
   storage.run({ kind: 'tenant', companyId: scope.companyId }, next);
 }

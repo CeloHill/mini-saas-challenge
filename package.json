@@ -10,16 +10,32 @@
   "engines": {
     "node": ">=22.12"
   },
+  "config": {
+    "mongodbMemoryServer": {
+      "version": "7.0.14"
+    }
+  },
   "scripts": {
     "dev": "concurrently -k -n api,web -c blue,magenta \"npm run dev -w api\" \"npm run dev -w web\"",
     "build": "npm run build -w api && npm run build -w web",
     "seed": "npm run seed -w api",
+    "test": "npm run test -w api && npm run test -w web",
+    "lint": "eslint .",
     "typecheck": "npm run typecheck -w api && npm run typecheck -w web",
+    "format": "prettier --write \"api/**/*.ts\" \"web/src/**/*.{ts,tsx,css}\" web/vite.config.ts web/index.html",
+    "format:check": "prettier --check \"api/**/*.ts\" \"web/src/**/*.{ts,tsx,css}\" web/vite.config.ts web/index.html",
+    "check": "npm run lint && npm run format:check && npm run typecheck && npm test",
     "db:up": "docker compose up -d mongo",
     "db:down": "docker compose stop mongo"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "concurrently": "^10.1.0",
-    "typescript": "~6.0.3"
+    "eslint": "^10.16.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.2",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0"
   }
 }

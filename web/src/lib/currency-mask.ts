@@ -1,4 +1,3 @@
-
 const DECIMAL_SEPARATOR = ',';
 const MAX_DECIMALS = 2;
 export const MAX_INTEGER_DIGITS = 7;
