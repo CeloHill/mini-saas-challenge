@@ -10,6 +10,8 @@ async function main(): Promise<void> {
     console.warn('JWT_SECRET is not set: using a random secret, so sessions end whenever the API restarts.');
   }
 
+  if (env.DEMO_MODE) console.log('Demo mode on: GET /demo/accounts lists the demo accounts and their password');
+
   await connectDatabase(env.MONGODB_URI);
   await ensureIndexes();
   console.log('Database connected');

@@ -47,6 +47,13 @@ export class UserRepository {
     return (await UserModel.exists({ email })) !== null;
   }
 
+  async findExistingEmails(emails: string[]): Promise<string[]> {
+    const docs = await UserModel.find({ email: { $in: emails } })
+      .select('email')
+      .lean<Array<Pick<LeanUser, 'email'>>>();
+    return docs.map((doc) => doc.email);
+  }
+
   async create(data: {
     companyId: string;
     name: string;

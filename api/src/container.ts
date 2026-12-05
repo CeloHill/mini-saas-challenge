@@ -6,6 +6,8 @@ import { PasswordHasher } from './modules/auth/password.js';
 import { SessionCookie } from './modules/auth/session-cookie.js';
 import { TokenService } from './modules/auth/token.service.js';
 import { CompanyRepository } from './modules/companies/company.repository.js';
+import { DemoController } from './modules/demo/demo.controller.js';
+import { DemoService } from './modules/demo/demo.service.js';
 import { ProductController } from './modules/products/product.controller.js';
 import { ProductRepository } from './modules/products/product.repository.js';
 import { ProductService } from './modules/products/product.service.js';
@@ -31,6 +33,7 @@ export function buildContainer(env: Env) {
     controllers: {
       auth: new AuthController(authService, sessionCookie),
       products: new ProductController(productService),
+      demo: env.DEMO_MODE ? new DemoController(new DemoService(users)) : null,
     },
   };
 }

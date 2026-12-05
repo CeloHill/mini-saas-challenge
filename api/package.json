@@ -1,5 +1,5 @@
 {
-  "name": "mini-saas-api",
+  "name": "@mini-saas/api",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -27,7 +27,6 @@
     "@types/express": "^5.0.6",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^22.20.7",
-    "tsx": "^4.23.15",
-    "typescript": "^7.0.2"
+    "tsx": "^4.23.15"
   }
 }

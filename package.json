@@ -1,0 +1,25 @@
+{
+  "name": "mini-saas",
+  "private": true,
+  "description": "Multi-tenant mini SaaS: per-company product catalog and an AI agent with tool calling",
+  "type": "module",
+  "workspaces": [
+    "api",
+    "web"
+  ],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n api,web -c blue,magenta \"npm run dev -w api\" \"npm run dev -w web\"",
+    "build": "npm run build -w api && npm run build -w web",
+    "seed": "npm run seed -w api",
+    "typecheck": "npm run typecheck -w api && npm run typecheck -w web",
+    "db:up": "docker compose up -d mongo",
+    "db:down": "docker compose stop mongo"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0",
+    "typescript": "~6.0.3"
+  }
+}

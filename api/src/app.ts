@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import type { Container } from './container.js';
 import { isDatabaseReady } from './db/connection.js';
 import { authRoutes } from './modules/auth/auth.routes.js';
+import { demoRoutes } from './modules/demo/demo.routes.js';
 import { productRoutes } from './modules/products/product.routes.js';
 import { errorHandler, notFound } from './shared/middlewares/error-handler.js';
 import { tenantContext } from './shared/middlewares/tenant-context.js';
@@ -28,6 +29,7 @@ export function createApp(container: Container) {
     });
   });
   app.use('/auth', authRoutes(controllers.auth, { authenticate }));
+  if (controllers.demo) app.use('/demo', demoRoutes(controllers.demo));
 
   // Default deny: every route below needs a valid session and runs inside the tenant context.
   const privateRoutes = Router();

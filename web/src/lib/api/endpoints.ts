@@ -1,0 +1,39 @@
+import { request, toQueryString } from './client';
+import type {
+  CatalogStats,
+  DemoAccounts,
+  Product,
+  ProductInput,
+  ProductPage,
+  ProductQuery,
+  SessionView,
+} from './types';
+
+export interface RegisterInput {
+  name: string;
+  email: string;
+  password: string;
+  companyName?: string;
+  inviteCode?: string;
+}
+
+export const authApi = {
+  login: (input: { email: string; password: string }) =>
+    request<SessionView>('/auth/login', { method: 'POST', body: input }),
+  register: (input: RegisterInput) => request<SessionView>('/auth/register', { method: 'POST', body: input }),
+  me: () => request<SessionView>('/auth/me'),
+  logout: () => request<void>('/auth/logout', { method: 'POST' }),
+};
+
+export const demoApi = {
+  accounts: () => request<DemoAccounts>('/demo/accounts'),
+};
+
+export const productsApi = {
+  list: (query: ProductQuery, signal?: AbortSignal) =>
+    request<ProductPage>(`/products${toQueryString({ ...query })}`, { signal }),
+  stats: () => request<CatalogStats>('/products/stats'),
+  create: (input: ProductInput) => request<Product>('/products', { method: 'POST', body: input }),
+  update: (id: string, input: ProductInput) => request<Product>(`/products/${id}`, { method: 'PUT', body: input }),
+  remove: (id: string) => request<void>(`/products/${id}`, { method: 'DELETE' }),
+};

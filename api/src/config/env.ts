@@ -22,14 +22,16 @@ const EnvSchema = z.object({
   BCRYPT_COST: z.coerce.number().int().min(4).max(15).default(DEFAULT_BCRYPT_COST),
   SESSION_COOKIE_SECURE: booleanish.optional(),
   CORS_ORIGINS: z.string().default('http://localhost:5173'),
+  DEMO_MODE: booleanish.optional(),
 });
 
 type ParsedEnv = z.infer<typeof EnvSchema>;
 
-export type Env = Omit<ParsedEnv, 'JWT_SECRET' | 'SESSION_COOKIE_SECURE' | 'CORS_ORIGINS'> & {
+export type Env = Omit<ParsedEnv, 'JWT_SECRET' | 'SESSION_COOKIE_SECURE' | 'CORS_ORIGINS' | 'DEMO_MODE'> & {
   JWT_SECRET: string;
   jwtSecretGenerated: boolean;
   SESSION_COOKIE_SECURE: boolean;
+  DEMO_MODE: boolean;
   corsOrigins: string[];
 };
 
@@ -42,7 +44,7 @@ export function loadEnv(): Env {
     throw new Error(`Invalid environment variables:\n${issues.join('\n')}`);
   }
 
-  const { JWT_SECRET, SESSION_COOKIE_SECURE, CORS_ORIGINS, ...rest } = parsed.data;
+  const { JWT_SECRET, SESSION_COOKIE_SECURE, CORS_ORIGINS, DEMO_MODE, ...rest } = parsed.data;
   const production = rest.NODE_ENV === 'production';
 
   if (JWT_SECRET && JWT_SECRET.length < MIN_JWT_SECRET_LENGTH) {
@@ -50,12 +52,17 @@ export function loadEnv(): Env {
   }
   if (!JWT_SECRET && production) throw new Error('JWT_SECRET is required in production.');
 
+  // Demo mode publishes the demo accounts and their password.
+  const demoMode = DEMO_MODE ?? !production;
+  if (demoMode && production) throw new Error('DEMO_MODE cannot be on in production.');
+
   return {
     ...rest,
     // No fixed fallback: anyone could sign tokens with a secret published in the repo.
     JWT_SECRET: JWT_SECRET || randomBytes(GENERATED_JWT_SECRET_BYTES).toString('base64url'),
     jwtSecretGenerated: !JWT_SECRET,
     SESSION_COOKIE_SECURE: SESSION_COOKIE_SECURE ?? production,
+    DEMO_MODE: demoMode,
     corsOrigins: CORS_ORIGINS.split(',')
       .map((origin) => origin.trim())
       .filter(Boolean),
