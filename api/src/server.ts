@@ -4,7 +4,7 @@ import { buildContainer } from './container.js';
 import { connectDatabase, disconnectDatabase } from './db/connection.js';
 import { ensureIndexes } from './db/models.js';
 import { PasswordHasher } from './modules/auth/password.js';
-import { seedDatabase } from './scripts/seed-database.js';
+import { seedIfMissing } from './scripts/seed-database.js';
 import { logger } from './shared/logger.js';
 
 const SHUTDOWN_GRACE_MS = 5_000;
@@ -24,7 +24,9 @@ async function main(): Promise<void> {
   logger.info('database connected');
 
   // Docker Compose turns this on, so the evaluation environment starts with the demo data.
-  if (env.SEED_ON_START) await seedDatabase(new PasswordHasher(env.BCRYPT_COST));
+  if (env.SEED_ON_START && !(await seedIfMissing(new PasswordHasher(env.BCRYPT_COST)))) {
+    logger.info('demo data already present: seed skipped');
+  }
 
   const container = buildContainer(env);
   if (!container.chatConfigured) {

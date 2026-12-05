@@ -19,6 +19,16 @@ export interface SeedSummary {
   password: string;
 }
 
+// For SEED_ON_START: seeds only a database without the demo companies, so a container restart never
+// undoes what the evaluator changed. npm run seed still restores the demo data on demand.
+export async function seedIfMissing(passwords: PasswordHasher): Promise<boolean> {
+  const slugs = demoCompanies.map((company) => company.slug);
+  const existing = await runAsSystem('seed', () => CompanyModel.countDocuments({ slug: { $in: slugs } }));
+  if (existing === slugs.length) return false;
+  await seedDatabase(passwords);
+  return true;
+}
+
 // Idempotent upserts; runAsSystem is the only path that works without a tenant.
 export async function seedDatabase(passwords: PasswordHasher): Promise<SeedSummary> {
   return runAsSystem('seed', async () => {

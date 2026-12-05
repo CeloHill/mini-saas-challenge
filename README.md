@@ -45,7 +45,7 @@ From a clean clone, with the base images already downloaded, building and starti
 | Service | Address | Notes |
 |---|---|---|
 | web | http://localhost:8080 | nginx serving the React build and proxying `/api` and `/uploads` |
-| api | http://localhost:3333 | Express; runs the idempotent seed on every start |
+| api | http://localhost:3333 | Express; seeds the demo data when the database has none |
 | mongo | 127.0.0.1:27017 | published on loopback only, for inspection |
 
 If a port is taken, change `WEB_PORT`, `API_PORT` or `MONGO_PORT` in `.env`. `docker compose down` stops everything, and `docker compose down -v` also deletes the database and the uploaded images.
@@ -107,7 +107,7 @@ The login page lists the four accounts as one-click shortcuts, read from `GET /d
 | Casa Verde Café (coffee shop) | admin | Carla Mendes | `admin@casaverde.test` |
 | Casa Verde Café | user | Diego Rocha | `user@casaverde.test` |
 
-The two companies are in very different businesses on purpose, so any leak is obvious: the coffee shop should never find a laptop. The seed is idempotent; running it again restores the 24 demo products without deleting what you created. Each company's invite code appears in the admin's sidebar and lets you test registering as a `user`.
+The two companies are in very different businesses on purpose, so any leak is obvious: the coffee shop should never find a laptop. The seed is idempotent; running `npm run seed` again restores the 24 demo products without deleting what you created. In Docker the API seeds only when the demo companies are missing, so restarting it keeps your changes. Each company's invite code appears in the admin's sidebar and lets you test registering as a `user`.
 
 | Login | Product details |
 |---|---|
@@ -169,7 +169,7 @@ The automated tests cover the same guarantee at three levels: the isolation plug
 | Chat screen | [`features/chat`](web/src/features/chat) | `/chat` |
 | Clean, modern and responsive design | [Frontend](#frontend) | screenshots above, dark theme and mobile |
 | README: setup, decisions and production | this file | [Running](#running-in-5-minutes), [Decisions](#decisions-and-rejected-alternatives), [Production](#what-changes-in-production) |
-| Bonuses | TypeScript on both sides, SSE streaming, image upload, dark mode, 173 tests, Docker Compose | sections below |
+| Bonuses | TypeScript on both sides, SSE streaming, image upload, dark mode, 177 tests, Docker Compose | sections below |
 
 A note on naming: the challenge calls the field `company_id`; in the code it is `companyId`, following the camelCase convention of the rest of the schema. It is the same concept.
 
@@ -396,7 +396,7 @@ The API has no prefix; `/api` exists only in nginx and in the Vite proxy. Every 
 | PUT | `/products/:id` | admin | replaces every field |
 | PATCH | `/products/:id` | admin | changes only the fields sent |
 | DELETE | `/products/:id` | admin | deletes |
-| POST | `/uploads/images` | admin | multipart with a `file` field, PNG, JPEG or WebP up to 2 MB; returns `{ url }` |
+| POST | `/uploads/images` | admin | multipart with a `file` field, PNG, JPEG or WebP up to 2 MB, 60 per hour per user; returns `{ url }` |
 | GET | `/uploads/:companyId/:file` | public | an uploaded image (random name) |
 | POST | `/chat` | signed in | `{ message, conversationId? }`, JSON or SSE response |
 | GET | `/chat/status` | signed in | `{ configured }` |
@@ -422,7 +422,7 @@ React 19 with strict TypeScript, Vite, React Router with lazily loaded routes, T
 ## Tests
 
 ```bash
-npm test          # API (129 tests) and web (44 tests)
+npm test          # API (133 tests) and web (44 tests)
 npm run check     # lint, Prettier, typecheck and tests
 ```
 
@@ -431,13 +431,13 @@ No Docker or running database is needed. The API tests start an in-memory MongoD
 | Suite | Tests | What it guarantees |
 |---|---|---|
 | `tenant-plugin` | 38 | each of the 20 operations blocked without a context (including `insertMany` with `lean`); automatic scoping; an `$or` that cannot widen the scope; another company's `companyId` refused; nested `$lookup` blocked, also from tenant-less models; 50 concurrent, interleaved runs across companies without mixing contexts |
-| `platform` | 20 | CSRF origin check (login included), `Secure` cookie with the `__Host-` prefix under HTTPS, demo accounts only in demo mode, Express 4xx errors preserved, a missing image as 404, a login rate limit that ignores successes, environment rules (random secret, no demo mode or seed in production) |
+| `platform` | 22 | CSRF origin check (login included), `Secure` cookie with the `__Host-` prefix under HTTPS, demo accounts only in demo mode, Express 4xx errors preserved, a missing image as 404, a login rate limit that ignores successes, the upload rate limit, a start seed that never undoes later changes, environment rules (random secret, no demo mode or seed in production) |
 | `access` | 16 | 401 on every private route (including nonexistent ones), public routes, error envelope with `requestId` |
 | `auth` | 15 | role derived from the flow even with `role` in the body, invalid invite, duplicate e-mail without an orphan company, the same answer for a wrong password and an unknown e-mail, `HttpOnly` and `SameSite=Strict` cookie kept out of the body, tampered cookie, `Authorization` header ignored, logout that revokes |
 | `products` | 13 | CRUD with PUT and PATCH (which keeps the fields not sent), validation, accent-insensitive and regex-proof search, uniqueness per company, 403 for users, HTTP isolation with 404, `companyId` in the body ignored |
 | `agent` | 11 | a tool queries the real database and never returns another company's product, extra parameter rejected, parallel tools, errors as `is_error`, iteration cap, `max_tokens` and `model_context_window_exceeded`, refusal, content sent back unchanged, token usage including cache reads and writes |
 | `chat` | 11 | JSON and SSE on the same endpoint, history without abandoned questions, a long conversation opening on its latest 200 messages, another user's conversation as 404, 503 without a key before the stream, provider error as an event, partial persistence, shutdown waiting for a reply in progress |
-| `uploads` | 5 | magic bytes (a fake `.png` is refused), 413 above 2 MB, 403 for users, another company's image refused |
+| `uploads` | 7 | magic bytes (a fake `.png` is refused), 413 above 2 MB, a cut-off multipart body as 400, 403 for users, another company's image refused, also by its absolute URL |
 | web: `sse` | 9 | SSE parser with split chunks, CRLF, multi-line data and split UTF-8 |
 | web: `currency-mask` | 18 | currency mask: thousands while typing, comma or dot starting the cents, caret position and digit limit |
 | web: `format` | 17 | prices typed in the Brazilian format, plurals, relative dates and price tags in markdown |
@@ -525,7 +525,7 @@ Choices made to fit the deadline, each with its production path described above.
 - The invite is one fixed code per company, with no expiry, and there is no user management screen, password recovery or e-mail verification.
 - The rate limit is in memory and applies per instance.
 - Registering a company and its admin does not use a transaction, so it works on a standalone `mongod`; a failure in the second step undoes the first.
-- Replaced images and images of deleted products stay on disk.
+- Replaced images and images of deleted products stay on disk, and there is no storage quota per company, only the upload rate limit.
 - Search is by regex, with no relevance ranking or semantics.
 - If the same user sends messages to the same conversation from two tabs at once, the history sent to the model may pair one tab's question with the other tab's answer. The right fix is a `replyTo` field on the assistant message; with one tab per conversation, which is the normal use, it does not happen.
 - There is no CI pipeline. `npm run check`, the build and a Compose smoke test are what a GitHub Actions workflow would run on every push.

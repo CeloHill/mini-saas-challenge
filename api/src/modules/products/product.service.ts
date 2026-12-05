@@ -10,7 +10,7 @@ import {
 } from './product.mapper.js';
 import type { ProductRepository } from './product.repository.js';
 import {
-  isUploadPath,
+  uploadPathOf,
   type ProductInput,
   type ProductListQuery,
   type ProductPatch,
@@ -137,9 +137,10 @@ export class ProductService {
     };
   }
 
-  // An uploaded image path is valid only inside the caller's own company folder.
+  // An uploaded image is valid only inside the caller's own company folder.
   private assertImageOwnership(auth: AuthContext, imageUrl: string | null | undefined): void {
-    if (imageUrl && isUploadPath(imageUrl) && !imageUrl.startsWith(`/uploads/${auth.companyId}/`)) {
+    const path = imageUrl ? uploadPathOf(imageUrl) : null;
+    if (path && !path.startsWith(`/uploads/${auth.companyId}/`)) {
       throw new ValidationError('Dados inválidos.', [
         { field: 'imageUrl', message: 'Imagem não pertence à sua empresa.' },
       ]);

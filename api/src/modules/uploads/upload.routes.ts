@@ -1,6 +1,6 @@
 import { Router, type RequestHandler } from 'express';
 import multer from 'multer';
-import { PayloadTooLargeError, ValidationError } from '../../shared/errors/app-error.js';
+import { BadRequestError, PayloadTooLargeError, ValidationError } from '../../shared/errors/app-error.js';
 import { tenantContext } from '../../shared/middlewares/tenant-context.js';
 import { authorize } from '../auth/auth.middleware.js';
 import type { UploadController } from './upload.controller.js';
@@ -20,7 +20,11 @@ function receiveSingleFile(maxBytes: number): RequestHandler {
 
   return (req, res, next) => {
     single(req, res, (error: unknown) => {
-      if (!(error instanceof multer.MulterError)) return next(error);
+      if (!error) return next();
+      if (!(error instanceof multer.MulterError)) {
+        // Parser errors (a cut-off or malformed body) are plain Errors, but the client caused them.
+        return next(new BadRequestError('BAD_REQUEST', 'Envio de arquivo inválido.'));
+      }
       if (error.code === 'LIMIT_FILE_SIZE') {
         return next(new PayloadTooLargeError(`A imagem pode ter no máximo ${formatMegabytes(maxBytes)}.`));
       }
@@ -33,13 +37,14 @@ function receiveSingleFile(maxBytes: number): RequestHandler {
 // so authentication sits on the route itself.
 export function uploadRoutes(
   controller: UploadController,
-  options: { maxBytes: number; authenticate: RequestHandler },
+  options: { maxBytes: number; authenticate: RequestHandler; limiter: RequestHandler },
 ): Router {
   const router = Router();
   router.post(
     '/images',
     options.authenticate,
     authorize('admin'),
+    options.limiter,
     receiveSingleFile(options.maxBytes),
     // Multer resumes from stream events, outside the request's AsyncLocalStorage, so the tenant scope opens after it.
     tenantContext,

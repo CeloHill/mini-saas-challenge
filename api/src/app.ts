@@ -26,8 +26,7 @@ export function createApp(container: Container): Express {
   app.set('trust proxy', env.TRUST_PROXY);
 
   app.use(httpLogger);
-  // Images are loaded by the web app, which may sit on another origin in development.
-  app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+  app.use(helmet());
   app.use(cors({ origin: env.corsOrigins, exposedHeaders: ['X-Request-Id'] }));
   app.use(requireTrustedOrigin(env.corsOrigins));
   app.use(express.json({ limit: JSON_BODY_LIMIT }));
@@ -54,7 +53,7 @@ export function createApp(container: Container): Express {
   // here instead of falling into the private routes.
   app.use(
     '/uploads',
-    uploadRoutes(controllers.uploads, { maxBytes: env.UPLOAD_MAX_BYTES, authenticate }),
+    uploadRoutes(controllers.uploads, { maxBytes: env.UPLOAD_MAX_BYTES, authenticate, limiter: limiters.upload }),
     express.static(resolve(env.UPLOAD_DIR), { fallthrough: false, index: false, maxAge: '7d', immutable: true }),
   );
 

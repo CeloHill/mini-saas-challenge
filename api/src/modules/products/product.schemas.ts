@@ -9,6 +9,17 @@ export function isUploadPath(value: string): boolean {
   return UPLOAD_PATH.test(value);
 }
 
+// The upload path behind an image, whether stored as /uploads/... or as an absolute URL to the same file.
+export function uploadPathOf(value: string): string | null {
+  if (isUploadPath(value)) return value;
+  try {
+    const { pathname } = new URL(value);
+    return isUploadPath(pathname) ? pathname : null;
+  } catch {
+    return null;
+  }
+}
+
 // An image is an external http(s) link or a file uploaded through POST /uploads/images.
 function isAllowedImageUrl(value: string): boolean {
   if (isUploadPath(value)) return true;

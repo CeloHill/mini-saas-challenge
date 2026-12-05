@@ -2,7 +2,9 @@ import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { parseEnv } from '../src/config/env.js';
 import { PasswordHasher } from '../src/modules/auth/password.js';
-import { seedDatabase } from '../src/scripts/seed-database.js';
+import { ProductModel } from '../src/modules/products/product.model.js';
+import { seedDatabase, seedIfMissing } from '../src/scripts/seed-database.js';
+import { runAsSystem } from '../src/shared/tenancy/tenant-context.js';
 import { makeApp, productPayload, registerAdmin, withSession } from './helpers/app.js';
 import { clearDatabase } from './helpers/db.js';
 
@@ -128,6 +130,31 @@ describe('login rate limit', () => {
     expect(blocked.status).toBe(429);
     expect(blocked.body.error.code).toBe('TOO_MANY_REQUESTS');
     expect((await login('outra@exemplo.com', 'errada123')).status).toBe(401);
+  });
+});
+
+describe('seed on start', () => {
+  it('seeds an empty database once and never undoes later changes', async () => {
+    const passwords = new PasswordHasher(4);
+    expect(await seedIfMissing(passwords)).toBe(true);
+    await runAsSystem('test', () => ProductModel.deleteMany({}));
+
+    expect(await seedIfMissing(passwords)).toBe(false);
+    expect(await runAsSystem('test', () => ProductModel.countDocuments())).toBe(0);
+  });
+});
+
+describe('upload rate limit', () => {
+  it('limits uploads per user, since each one writes to disk', async () => {
+    const limited = makeApp({}, { RATE_LIMIT_ENABLED: true });
+    const admin = await registerAdmin(limited);
+    const upload = () =>
+      request(limited).post('/uploads/images').set(withSession(admin)).attach('file', Buffer.from('x'), 'x.png');
+
+    for (let attempt = 0; attempt < 60; attempt++) expect((await upload()).status).toBe(400);
+    const blocked = await upload();
+    expect(blocked.status).toBe(429);
+    expect(blocked.body.error.code).toBe('TOO_MANY_REQUESTS');
   });
 });
 

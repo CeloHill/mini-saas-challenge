@@ -1,6 +1,6 @@
 # Full environment: docker compose up --build
 #   web   http://localhost:8080  nginx with the SPA, proxying /api and /uploads
-#   api   http://localhost:3333  seeds the demo data on startup
+#   api   http://localhost:3333  seeds the demo data when the database has none
 #   mongo 127.0.0.1:27017        for local inspection
 # The Anthropic key comes from .env; without it only the chat is unavailable.
 # npm run db:up starts only mongo, for running the API and web outside Docker.

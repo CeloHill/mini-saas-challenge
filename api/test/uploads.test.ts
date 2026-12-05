@@ -56,6 +56,26 @@ describe('POST /uploads/images', () => {
     expect(res.status).toBe(403);
   });
 
+  it('a cut-off multipart body is a 400, not a 500', async () => {
+    const res = await request(app)
+      .post('/uploads/images')
+      .set(withSession(adminA))
+      .set('Content-Type', 'multipart/form-data; boundary=x')
+      .send(
+        '--x\r\nContent-Disposition: form-data; name="file"; filename="a.png"\r\nContent-Type: image/png\r\n\r\nabc',
+      );
+    expect(res.status).toBe(400);
+  });
+
+  it("the absolute URL of another company's image is refused too", async () => {
+    const upload = await request(app).post('/uploads/images').set(withSession(adminA)).attach('file', PNG, 'foto.png');
+    const res = await request(app)
+      .post('/products')
+      .set(withSession(adminB))
+      .send(productPayload({ imageUrl: `http://localhost:8080${upload.body.url}` }));
+    expect(res.status).toBe(400);
+  });
+
   it('a company cannot use an image uploaded by another one', async () => {
     const upload = await request(app).post('/uploads/images').set(withSession(adminA)).attach('file', PNG, 'foto.png');
     const res = await request(app)

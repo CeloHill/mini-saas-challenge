@@ -15,10 +15,14 @@ const REGISTRATIONS_PER_IP = 20;
 const CHAT_WINDOW_MS = MINUTE_MS;
 const CHAT_MESSAGES_PER_USER = 20;
 
+const UPLOAD_WINDOW_MS = 60 * MINUTE_MS;
+const UPLOADS_PER_USER = 60;
+
 export interface RateLimiters {
   login: RequestHandler[];
   register: RequestHandler;
   chat: RequestHandler;
+  upload: RequestHandler;
 }
 
 const passthrough: RequestHandler = (_req, _res, next) => next();
@@ -34,7 +38,7 @@ function loginEmail(req: Request): string {
 // In memory, enough for a single instance. Login limits count only failures and are keyed by IP,
 // so a correct sign-in is never blocked and nobody can lock a victim out by failing on purpose.
 export function createRateLimiters(enabled: boolean): RateLimiters {
-  if (!enabled) return { login: [passthrough], register: passthrough, chat: passthrough };
+  if (!enabled) return { login: [passthrough], register: passthrough, chat: passthrough, upload: passthrough };
 
   const common = {
     standardHeaders: 'draft-8' as const,
@@ -58,6 +62,13 @@ export function createRateLimiters(enabled: boolean): RateLimiters {
       ...common,
       windowMs: CHAT_WINDOW_MS,
       limit: CHAT_MESSAGES_PER_USER,
+      keyGenerator: (req) => req.auth?.userId ?? clientIp(req),
+    }),
+    // Each upload writes to disk, so it is limited per user as well.
+    upload: rateLimit({
+      ...common,
+      windowMs: UPLOAD_WINDOW_MS,
+      limit: UPLOADS_PER_USER,
       keyGenerator: (req) => req.auth?.userId ?? clientIp(req),
     }),
   };
